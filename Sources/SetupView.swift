@@ -401,19 +401,19 @@ struct SetupView: View {
                     .font(.title)
                     .fontWeight(.bold)
 
-                Text("Enter an API key for your OpenAI-compatible provider. If you are not using Groq, expand the advanced provider settings and enter that provider's base URL and model IDs before continuing.")
+                Text("Paste your Claude API key. Claude cleans up your text. Speech to text runs on this Mac, so your audio stays here.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 VStack(alignment: .leading, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Using Groq?")
+                        Text("Get a Claude key")
                             .font(.subheadline.weight(.semibold))
                         VStack(alignment: .leading, spacing: 2) {
-                            instructionRow(number: "1", text: "Go to [console.groq.com/keys](https://console.groq.com/keys)")
-                            instructionRow(number: "2", text: "Create a free account (if you don't have one)")
-                            instructionRow(number: "3", text: "Click **Create API Key** and copy it")
+                            instructionRow(number: "1", text: "Go to [platform.claude.com](https://platform.claude.com)")
+                            instructionRow(number: "2", text: "Sign in to the account that has your API credits")
+                            instructionRow(number: "3", text: "Create an API key and copy it")
                         }
                     }
                     .padding(10)

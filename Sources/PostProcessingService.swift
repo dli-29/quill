@@ -573,7 +573,19 @@ Model: \(model)
             defaultMaxCompletionTokens: postProcessingMaxCompletionTokens
         )) { _, new in new }
 
-        request.httpBody = try JSONSerialization.data(withJSONObject: payload, options: [])
+        if AnthropicMessagesAPI.isAnthropic(baseURL: baseURL) {
+            request = try AnthropicMessagesAPI.makeRequest(
+                baseURL: baseURL,
+                apiKey: apiKey,
+                model: model,
+                system: systemPrompt,
+                user: userMessage,
+                maxTokens: postProcessingMaxCompletionTokens,
+                timeout: postProcessingTimeoutSeconds
+            )
+        } else {
+            request.httpBody = try JSONSerialization.data(withJSONObject: payload, options: [])
+        }
 
         let (data, response) = try await transport(request)
         guard let httpResponse = response as? HTTPURLResponse else {
@@ -594,13 +606,9 @@ Model: \(model)
             throw PostProcessingError.requestFailed(httpResponse.statusCode, message)
         }
 
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let choices = json["choices"] as? [[String: Any]],
-              let firstChoice = choices.first,
-              let message = firstChoice["message"] as? [String: Any],
-              let rawContent = message["content"] as? String else {
-            throw PostProcessingError.invalidResponse("Missing choices[0].message.content")
-        }
+        let rawContent = try AnthropicMessagesAPI.isAnthropic(baseURL: baseURL)
+            ? AnthropicMessagesAPI.text(from: data)
+            : Self.chatCompletionContent(from: data)
 
         var content = rawContent
         if config.shouldStripThinkTags {
@@ -712,7 +720,19 @@ Model: \(model)
             defaultMaxCompletionTokens: postProcessingMaxCompletionTokens
         )) { _, new in new }
 
-        request.httpBody = try JSONSerialization.data(withJSONObject: payload, options: [])
+        if AnthropicMessagesAPI.isAnthropic(baseURL: baseURL) {
+            request = try AnthropicMessagesAPI.makeRequest(
+                baseURL: baseURL,
+                apiKey: apiKey,
+                model: model,
+                system: systemPrompt,
+                user: userMessage,
+                maxTokens: postProcessingMaxCompletionTokens,
+                timeout: postProcessingTimeoutSeconds
+            )
+        } else {
+            request.httpBody = try JSONSerialization.data(withJSONObject: payload, options: [])
+        }
 
         let (data, response) = try await transport(request)
         guard let httpResponse = response as? HTTPURLResponse else {
@@ -731,13 +751,9 @@ Model: \(model)
             throw PostProcessingError.requestFailed(httpResponse.statusCode, message)
         }
 
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let choices = json["choices"] as? [[String: Any]],
-              let firstChoice = choices.first,
-              let message = firstChoice["message"] as? [String: Any],
-              let rawContent = message["content"] as? String else {
-            throw PostProcessingError.invalidResponse("Missing choices[0].message.content")
-        }
+        let rawContent = try AnthropicMessagesAPI.isAnthropic(baseURL: baseURL)
+            ? AnthropicMessagesAPI.text(from: data)
+            : Self.chatCompletionContent(from: data)
 
         var content = rawContent
         if config.shouldStripThinkTags {
@@ -753,6 +769,17 @@ Model: \(model)
             transcript: sanitizedTranscript,
             prompt: promptForDisplay
         )
+    }
+
+    static func chatCompletionContent(from data: Data) throws -> String {
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let choices = json["choices"] as? [[String: Any]],
+              let firstChoice = choices.first,
+              let message = firstChoice["message"] as? [String: Any],
+              let rawContent = message["content"] as? String else {
+            throw PostProcessingError.invalidResponse("Missing choices[0].message.content")
+        }
+        return rawContent
     }
 
     /// System prompt for transcript cleanup, before custom vocabulary is appended.
@@ -891,7 +918,19 @@ Model: \(model)
             defaultMaxCompletionTokens: postProcessingMaxCompletionTokens
         )) { _, new in new }
 
-        request.httpBody = try JSONSerialization.data(withJSONObject: payload, options: [])
+        if AnthropicMessagesAPI.isAnthropic(baseURL: baseURL) {
+            request = try AnthropicMessagesAPI.makeRequest(
+                baseURL: baseURL,
+                apiKey: apiKey,
+                model: model,
+                system: systemPrompt,
+                user: userMessage,
+                maxTokens: postProcessingMaxCompletionTokens,
+                timeout: postProcessingTimeoutSeconds
+            )
+        } else {
+            request.httpBody = try JSONSerialization.data(withJSONObject: payload, options: [])
+        }
 
         let (data, response) = try await transport(request)
         guard let httpResponse = response as? HTTPURLResponse else {
@@ -901,13 +940,9 @@ Model: \(model)
             let message = String(data: data, encoding: .utf8) ?? ""
             throw PostProcessingError.requestFailed(httpResponse.statusCode, message)
         }
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let choices = json["choices"] as? [[String: Any]],
-              let firstChoice = choices.first,
-              let message = firstChoice["message"] as? [String: Any],
-              let rawContent = message["content"] as? String else {
-            throw PostProcessingError.invalidResponse("Missing choices[0].message.content")
-        }
+        let rawContent = try AnthropicMessagesAPI.isAnthropic(baseURL: baseURL)
+            ? AnthropicMessagesAPI.text(from: data)
+            : Self.chatCompletionContent(from: data)
 
         var content = rawContent
         if config.shouldStripThinkTags {

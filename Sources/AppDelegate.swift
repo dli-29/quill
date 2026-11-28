@@ -7,6 +7,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NetworkMonitor.shared.start()
+        if appState.usesLocalTranscription { LocalTranscriptionServer.shared.start() }
 
         NotificationCenter.default.addObserver(
             self,
@@ -35,6 +36,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        LocalTranscriptionServer.shared.stop()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

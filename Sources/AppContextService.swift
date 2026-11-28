@@ -304,12 +304,29 @@ Selected text: \(selectedText ?? "None")
 
             payload.merge(Self.inferenceRequestOptions(for: model)) { _, option in option }
 
-            request.httpBody = try JSONSerialization.data(withJSONObject: payload, options: [])
+            let anthropic = AnthropicMessagesAPI.isAnthropic(baseURL: baseURL)
+            if anthropic {
+                var blocks: [[String: Any]] = [["type": "text", "text": screenshotDataURL == nil ? textOnlyPrompt : "Analyze the screenshot plus metadata to infer current activity.\n\n\(metadata)"]]
+                if let screenshotDataURL, let image = AnthropicMessagesAPI.imageBlock(dataURL: screenshotDataURL) {
+                    blocks.append(image)
+                }
+                request = try AnthropicMessagesAPI.makeRequest(
+                    baseURL: baseURL,
+                    apiKey: apiKey,
+                    model: model,
+                    system: contextSystemPrompt,
+                    user: blocks,
+                    maxTokens: 512,
+                    timeout: contextRequestTimeoutSeconds
+                )
+            } else {
+                request.httpBody = try JSONSerialization.data(withJSONObject: payload, options: [])
+            }
             let (data, response) = try await LLMAPITransport.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse else {
                 return .failure(.invalidResponse)
             }
-            return Self.inferenceResult(data: data, status: httpResponse.statusCode, model: model, prompt: fullPrompt)
+            return Self.inferenceResult(data: data, status: httpResponse.statusCode, model: model, prompt: fullPrompt, anthropic: anthropic)
         } catch {
             if (error as? URLError)?.code == .timedOut { return .failure(.timeout) }
             return .failure(.network)
@@ -327,13 +344,13 @@ Selected text: \(selectedText ?? "None")
     }
 
     static func inferenceResult(
-        data: Data, status: Int, model: String, prompt: String
+        data: Data, status: Int, model: String, prompt: String, anthropic: Bool = false
     ) -> Result<(activity: String, prompt: String), ContextInferenceFailure> {
         guard status == 200 else { return .failure(.httpStatus(status)) }
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let choices = json["choices"] as? [[String: Any]],
-              let message = choices.first?["message"] as? [String: Any],
-              let content = message["content"] as? String else {
+        let parsed: String? = anthropic
+            ? try? AnthropicMessagesAPI.text(from: data)
+            : try? PostProcessingService.chatCompletionContent(from: data)
+        guard let content = parsed else {
             return .failure(.invalidResponse)
         }
         guard let activity = activitySummary(from: content, model: model) else {

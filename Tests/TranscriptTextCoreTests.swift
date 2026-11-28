@@ -7,6 +7,7 @@ enum TranscriptTextCoreTests {
         testInvalidTranscriptResponses()
         testHighConfidenceHallucinationsAreSuppressed()
         testPossibleRealSpeechIsPreserved()
+        testSilenceCaptionsAreSuppressedWithoutMetadata()
         testPostProcessedTranscriptSanitization()
         testModeSpecificSanitization()
         testInstructionExecutionGuard()
@@ -50,6 +51,22 @@ enum TranscriptTextCoreTests {
             "segments": [["no_speech_prob": 0.9]]
         ])
         TestSupport.expectEqual(try? TranscriptionResponseParser.parse(normalizedPhrase), "")
+    }
+
+    private static func testSilenceCaptionsAreSuppressedWithoutMetadata() {
+        let zeroProbability = jsonData([
+            "text": " Продолжение следует...",
+            "segments": [["no_speech_prob": 0.0]]
+        ])
+        TestSupport.expectEqual(try? TranscriptionResponseParser.parse(zeroProbability), "")
+        TestSupport.expectEqual(
+            try? TranscriptionResponseParser.parse(jsonData(["text": "Subtítulos realizados por la comunidad de Amara.org"])),
+            ""
+        )
+        TestSupport.expectEqual(
+            try? TranscriptionResponseParser.parse(jsonData(["text": "Продолжение следует завтра."])),
+            "Продолжение следует завтра."
+        )
     }
 
     private static func testPossibleRealSpeechIsPreserved() {

@@ -59,10 +59,28 @@ enum TranscriptionResponseParser {
         return text
     }
 
+    private static let silenceCaptionPhrases: Set<String> = [
+        "продолжение следует",
+        "субтитры сделал dimatorzok",
+        "субтитры создавал dimatorzok",
+        "редактор субтитров а.семкин корректор а.егорова",
+        "ご視聴ありがとうございました",
+        "字幕by索兰娅",
+        "sous-titres réalisés par la communauté d'amara.org",
+        "untertitel der amara.org-community",
+        "untertitelung aufgrund der amara.org-community",
+        "subtítulos realizados por la comunidad de amara.org",
+        "sottotitoli creati dalla comunità amara.org",
+        "amara.org"
+    ]
+
     private static func isHallucination(text: String, json: [String: Any]) -> Bool {
         let normalized = text
             .lowercased()
             .trimmingCharacters(in: CharacterSet.punctuationCharacters.union(.whitespacesAndNewlines))
+        if silenceCaptionPhrases.contains(normalized) {
+            return true
+        }
         guard hallucinationPhrases.contains(normalized) else {
             return false
         }

@@ -1,3 +1,39 @@
+# Quill
+
+Quill is a dictation app for Macs. Hold Fn, talk, and Quill types clean text into any app.
+
+Speech to text runs on your Mac with WhisperKit, so your audio never leaves it. Claude Haiku 5.5 removes filler words and false starts, and fixes punctuation. Each dictation costs about $0.0002 in API credit.
+
+Quill is a fork of [FreeFlow](https://github.com/zachlatta/freeflow) by Zach Latta (MIT License). FreeFlow's original README is below.
+
+## Install
+
+You need a Mac with Apple Silicon (M1 or newer) and a Claude API key from [platform.claude.com](https://platform.claude.com).
+
+1. Download `Quill.dmg` from the [latest release](https://github.com/dli-29/quill/releases/latest). Open it and drag Quill into Applications.
+2. Open Terminal and run this command. Quill has no paid Apple signature, so macOS blocks it without this step.
+   ```
+   xattr -dr com.apple.quarantine /Applications/Quill.app
+   ```
+3. Open Quill and paste your Claude API key.
+4. Allow Microphone and Accessibility when macOS asks.
+5. Wait for the speech model to download. This is about 600 MB and happens once.
+6. Hold Fn in any app, talk, and let go.
+
+If Fn opens the emoji picker, go to System Settings > Keyboard and set "Press 🌐 key to" to Do Nothing.
+
+## Build from source
+
+You need Xcode.
+
+```
+make transcriber
+make CODESIGN_IDENTITY=-
+open build/Quill.app
+```
+
+---
+
 <p align="center">
   <img src="Resources/AppIcon-Source.png" width="128" height="128" alt="FreeFlow icon">
 </p>

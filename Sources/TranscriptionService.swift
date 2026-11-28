@@ -11,7 +11,7 @@ struct ValidatedAPIConfiguration: Equatable, Sendable {
 }
 
 enum APIConfigurationSaveFlow {
-    static let defaultBaseURL = "https://api.groq.com/openai/v1"
+    static let defaultBaseURL = AnthropicMessagesAPI.defaultBaseURL
 
     @MainActor
     static func validateAndApply(
@@ -29,7 +29,7 @@ enum APIConfigurationSaveFlow {
         let resolvedBaseURL = trimmedBaseURL.isEmpty ? defaultBaseURL : trimmedBaseURL
         let trimmedTranscriptionURL = transcriptionAPIURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedTranscriptionKey = transcriptionAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let effectiveTranscriptionURL = trimmedTranscriptionURL.isEmpty ? resolvedBaseURL : trimmedTranscriptionURL
+        let effectiveTranscriptionURL = LocalTranscriptionServer.effectiveTranscriptionURL(override: trimmedTranscriptionURL, mainBaseURL: resolvedBaseURL)
         let effectiveTranscriptionKey = trimmedTranscriptionKey.isEmpty ? key : trimmedTranscriptionKey
         guard await validator(key, resolvedBaseURL) else { return false }
         if effectiveTranscriptionURL != resolvedBaseURL || effectiveTranscriptionKey != key {
@@ -58,6 +58,7 @@ class TranscriptionService {
 
     private let apiKey: String
     private let baseURL: URL
+    static let localServerWaitSeconds: TimeInterval = 15
     private let transcriptionModel: String
     private let language: String?
     private var transcriptionResponseFormat: String {
@@ -95,13 +96,20 @@ class TranscriptionService {
             try await LLMAPITransport.data(for: request)
         }
     ) async -> Bool {
+        if LocalTranscriptionServer.isLocal(baseURL: baseURL) { return true }
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
+        let isAnthropic = AnthropicMessagesAPI.isAnthropic(baseURL: baseURL)
         guard let baseURL = try? normalizedBaseURL(from: baseURL) else { return false }
 
         var request = URLRequest(url: baseURL.appendingPathComponent("models"))
         request.timeoutInterval = 10
-        request.setValue("Bearer \(trimmed)", forHTTPHeaderField: "Authorization")
+        if isAnthropic {
+            request.setValue(trimmed, forHTTPHeaderField: "x-api-key")
+            request.setValue(AnthropicMessagesAPI.apiVersion, forHTTPHeaderField: "anthropic-version")
+        } else {
+            request.setValue("Bearer \(trimmed)", forHTTPHeaderField: "Authorization")
+        }
 
         do {
             let (_, response) = try await transport(request)
@@ -116,6 +124,13 @@ class TranscriptionService {
     func transcribe(fileURL: URL) async throws -> String {
         guard !Task.isCancelled else {
             throw CancellationError()
+        }
+        if AudioSilenceDetector.isSilent(fileURL: fileURL) {
+            return ""
+        }
+        if LocalTranscriptionServer.isLocal(baseURL: baseURL.absoluteString),
+           !(await LocalTranscriptionServer.shared.waitUntilReady(timeout: Self.localServerWaitSeconds)) {
+            throw TranscriptionError.speechModelLoading
         }
 
         let timeoutSeconds = transcriptionTimeoutSeconds
@@ -370,6 +385,7 @@ enum TranscriptionError: LocalizedError {
     case transcriptionTimedOut(TimeInterval)
     case pollFailed(String)
     case audioPreparationFailed(String)
+    case speechModelLoading
 
     var errorDescription: String? {
         switch self {
@@ -380,6 +396,7 @@ enum TranscriptionError: LocalizedError {
         case .transcriptionFailed(let msg): return "Transcription failed: \(msg)"
         case .pollFailed(let msg): return "Polling failed: \(msg)"
         case .audioPreparationFailed(let msg): return "Audio preparation failed: \(msg)"
+        case .speechModelLoading: return "Quill is still downloading its speech model (first start only, about 600 MB). Try again in a few minutes."
         }
     }
 }

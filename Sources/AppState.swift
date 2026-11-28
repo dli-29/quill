@@ -277,9 +277,9 @@ final class AppState: ObservableObject, @unchecked Sendable {
         ("hu", "Hungarian"),
         ("ca", "Catalan")
     ]
-    static let defaultPostProcessingModel = "openai/gpt-oss-20b"
-    static let defaultPostProcessingFallbackModel = "qwen/qwen3.8-27b"
-    static let defaultContextModel = "qwen/qwen3.8-27b"
+    static let defaultPostProcessingModel = AnthropicMessagesAPI.defaultModel
+    static let defaultPostProcessingFallbackModel = AnthropicMessagesAPI.defaultModel
+    static let defaultContextModel = AnthropicMessagesAPI.defaultModel
     private static let deprecatedDefaultPostProcessingFallbackModel = "meta-llama/llama-4-scout-17b-16e-instruct"
     private static let deprecatedDefaultContextModel = "meta-llama/llama-4-scout-17b-16e-instruct"
     private static let trailingPressEnterCommandPattern = try! NSRegularExpression(
@@ -1150,8 +1150,7 @@ final class AppState: ObservableObject, @unchecked Sendable {
     }
 
     private var resolvedTranscriptionBaseURL: String {
-        let trimmed = transcriptionAPIURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? apiBaseURL : trimmed
+        LocalTranscriptionServer.effectiveTranscriptionURL(override: transcriptionAPIURL, mainBaseURL: apiBaseURL)
     }
 
     private var resolvedTranscriptionAPIKey: String {
@@ -1159,8 +1158,13 @@ final class AppState: ObservableObject, @unchecked Sendable {
         return trimmed.isEmpty ? apiKey : trimmed
     }
 
+    var usesLocalTranscription: Bool {
+        LocalTranscriptionServer.isLocal(baseURL: resolvedTranscriptionBaseURL)
+    }
+
     func makeTranscriptionService() throws -> TranscriptionService {
-        try TranscriptionService(
+        if usesLocalTranscription { LocalTranscriptionServer.shared.start() }
+        return try TranscriptionService(
             apiKey: resolvedTranscriptionAPIKey,
             baseURL: resolvedTranscriptionBaseURL,
             transcriptionModel: transcriptionModel,
@@ -1214,7 +1218,7 @@ final class AppState: ObservableObject, @unchecked Sendable {
     /// (or `FreeFlow Dev/is-recording` when running the dev bundle).
     static func recordingStateFlagURL() -> URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "FreeFlow"
+        let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Quill"
         return appSupport.appendingPathComponent("\(appName)/is-recording")
     }
 
